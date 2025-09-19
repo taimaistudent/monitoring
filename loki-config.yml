@@ -1,0 +1,72 @@
+# Loki configuration for log aggregation
+# This file defines how Loki stores and processes logs
+
+# Authentication settings
+auth_enabled: false  # Disable authentication for development
+
+# Server configuration
+server:
+  http_listen_port: 3100  # Loki API port
+
+# Ingester configuration - how logs are ingested
+ingester:
+  lifecycler:
+    address: 127.0.0.1
+    ring:
+      kvstore:
+        store: inmemory  # Use in-memory storage for ring
+      replication_factor: 1
+    final_sleep: 0s
+  chunk_idle_period: 5m      # How long to keep chunks in memory
+  chunk_retain_period: 30s   # How long to retain chunks
+  max_transfer_retries: 0    # Max retries for chunk transfers
+
+# Schema configuration - how data is stored
+schema_config:
+  configs:
+    - from: 2020-10-24
+      store: boltdb          # Use BoltDB for index storage
+      object_store: filesystem  # Use filesystem for chunk storage
+      schema: v11
+      index:
+        prefix: index_
+        period: 168h  # Index period (7 days)
+
+# Storage configuration
+storage_config:
+  boltdb:
+    directory: /tmp/loki/index  # BoltDB index directory
+  filesystem:
+    directory: /tmp/loki/chunks  # Filesystem chunk directory
+
+# Limits configuration
+limits_config:
+  enforce_metric_name: false
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h  # Reject samples older than 7 days
+  max_cache_freshness_per_query: 10m
+  split_queries_by_interval: 15m
+  max_query_parallelism: 32
+  max_entries_limit_per_query: 5000
+
+# Chunk store configuration
+chunk_store_config:
+  max_look_back_period: 0s
+
+# Table manager configuration
+table_manager:
+  retention_deletes_enabled: false
+  retention_period: 0s
+
+# Ruler configuration for alerting
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /tmp/loki/rules  # Rules directory
+  rule_path: /tmp/loki/rules-temp
+  alertmanager_url: http://localhost:9093  # Alertmanager endpoint
+  ring:
+    kvstore:
+      store: inmemory
+  enable_api: true

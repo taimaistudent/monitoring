@@ -1,0 +1,103 @@
+# Docker Compose configuration for Ubuntu Server Monitoring Stack
+# This file defines all monitoring services and their configurations
+
+version: "3.9"
+
+services:
+  # Prometheus - Metrics collection and storage
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml  # Prometheus configuration
+    ports:
+      - "9090:9090"  # Prometheus web UI
+    restart: unless-stopped
+
+  # Grafana - Dashboard and visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"  # Grafana web UI
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin      # Default admin username
+      - GF_SECURITY_ADMIN_PASSWORD=admin # Default admin password
+    volumes:
+      - grafana-data:/var/lib/grafana    # Persistent storage for Grafana data
+    restart: unless-stopped
+
+  # Node Exporter - System metrics collection
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    network_mode: host  # Use host network to access system metrics
+    pid: host          # Access host process namespace
+    volumes:
+      - /:/host:ro,rslave  # Mount host filesystem as read-only
+    command:
+      - '--path.rootfs=/host'  # Set root filesystem path
+    restart: unless-stopped
+
+  # cAdvisor - Container metrics collection
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    privileged: true   # Required for container monitoring
+    devices:
+      - /dev/kmsg     # Access kernel messages
+    volumes:
+      - /:/rootfs:ro                    # Host root filesystem
+      - /var/run:/var/run:ro            # Runtime directory
+      - /sys:/sys:ro                    # System information
+      - /var/lib/docker/:/var/lib/docker:ro  # Docker data directory
+      - /cgroup:/cgroup:ro              # Control groups
+    ports:
+      - "8080:8080"  # cAdvisor web UI
+    restart: unless-stopped
+
+  # Alertmanager - Alert management and routing
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    ports:
+      - "9093:9093"  # Alertmanager web UI
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml  # Alertmanager configuration
+    restart: unless-stopped
+
+  # Blackbox Exporter - HTTP endpoint monitoring
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox-exporter
+    ports:
+      - "9115:9115"  # Blackbox exporter metrics endpoint
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/config.yml  # Blackbox configuration
+    restart: unless-stopped
+
+  # Loki - Log aggregation and storage
+  loki:
+    image: grafana/loki:latest
+    container_name: loki
+    ports:
+      - "3100:3100"  # Loki API endpoint
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml  # Loki configuration
+    command: -config.file=/etc/loki/local-config.yaml
+    restart: unless-stopped
+
+  # Promtail - Log collection agent
+  promtail:
+    image: grafana/promtail:latest
+    container_name: promtail
+    volumes:
+      - ./promtail-config.yml:/etc/promtail/config.yml  # Promtail configuration
+      - /var/log:/var/log:ro                           # System logs
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro  # Container logs
+    command: -config.file=/etc/promtail/config.yml
+    restart: unless-stopped
+
+# Named volumes for persistent data storage
+volumes:
+  grafana-data:  # Grafana dashboard and configuration data

@@ -1,0 +1,48 @@
+# Prometheus configuration for Ubuntu Server Monitoring
+# This file defines how Prometheus scrapes metrics from various targets
+
+# Global configuration
+global:
+  scrape_interval: 15s      # How often to scrape targets
+  evaluation_interval: 15s   # How often to evaluate alert rules
+
+# Alert rules configuration
+rule_files:
+  - "alert_rules.yml"  # Path to alert rules file
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093  # Alertmanager service endpoint
+
+# Scrape configurations - defines what targets to scrape
+scrape_configs:
+  # Node Exporter - System metrics (CPU, memory, disk, network)
+  - job_name: "node"
+    static_configs:
+      - targets: ["localhost:9100"]  # Node exporter on host network
+
+  # cAdvisor - Container metrics (Docker containers)
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]  # cAdvisor service endpoint
+
+  # Blackbox Exporter - HTTP endpoint monitoring
+  - job_name: "blackbox"
+    metrics_path: /probe  # Blackbox probe endpoint
+    params:
+      module: [http_2xx]  # Use http_2xx module for HTTP checks
+    static_configs:
+      - targets:
+        - http://prometheus:9090  # Check Prometheus
+        - http://grafana:3000     # Check Grafana
+        - http://localhost:8080   # Check cAdvisor
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115  # Route to blackbox exporter

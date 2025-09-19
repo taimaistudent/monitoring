@@ -1,0 +1,70 @@
+# Alert rules for Ubuntu Server Monitoring
+# This file defines alert conditions and their severity levels
+
+groups:
+# System-level alerts (Node Exporter metrics)
+- name: node_alerts
+  rules:
+  # High CPU usage alert
+  - alert: HighCPUUsage
+    expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+    for: 5m  # Alert if condition persists for 5 minutes
+    labels:
+      severity: warning
+    annotations:
+      summary: "High CPU usage detected"
+      description: "CPU usage is above 80% for more than 5 minutes"
+
+  # High memory usage alert
+  - alert: HighMemoryUsage
+    expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High memory usage detected"
+      description: "Memory usage is above 80% for more than 5 minutes"
+
+  # Low disk space alert
+  - alert: DiskSpaceLow
+    expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+    for: 5m
+    labels:
+      severity: critical  # Critical severity for disk space
+    annotations:
+      summary: "Low disk space"
+      description: "Disk space is below 10%"
+
+  # Service down alert
+  - alert: ServiceDown
+    expr: up == 0  # Check if service is up
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Service is down"
+      description: "Service {{ $labels.instance }} is down"
+
+# Container-level alerts (cAdvisor metrics)
+- name: container_alerts
+  rules:
+  # High container CPU usage
+  - alert: ContainerHighCPU
+    expr: rate(container_cpu_usage_seconds_total[5m]) * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Container high CPU usage"
+      description: "Container {{ $labels.name }} CPU usage is above 80%"
+
+  # High container memory usage
+  - alert: ContainerHighMemory
+    expr: container_memory_usage_bytes / container_spec_memory_limit_bytes * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Container high memory usage"
+      description: "Container {{ $labels.name }} memory usage is above 80%"
+

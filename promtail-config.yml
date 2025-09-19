@@ -1,0 +1,81 @@
+# Promtail configuration for log collection
+# This file defines how Promtail collects and processes logs
+
+# Server configuration
+server:
+  http_listen_port: 9080  # Promtail HTTP server port
+  grpc_listen_port: 0     # Disable gRPC server
+
+# Positions file - tracks log file positions
+positions:
+  filename: /tmp/positions.yaml  # File to store log positions
+
+# Loki client configuration
+clients:
+  - url: http://loki:3100/loki/api/v1/push  # Loki push endpoint
+
+# Log scraping configurations
+scrape_configs:
+  # System logs collection
+  - job_name: system
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: varlogs
+          __path__: /var/log/*log  # Collect all .log files from /var/log
+
+  # Docker container logs collection
+  - job_name: containers
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: containerlogs
+          __path__: /var/lib/docker/containers/*/*log  # Docker container log files
+
+    # Pipeline stages for processing container logs
+    pipeline_stages:
+      # Parse JSON log format from Docker
+      - json:
+          expressions:
+            output: log      # Extract log content
+            stream: stream   # Extract stream (stdout/stderr)
+            attrs:           # Extract attributes
+      - json:
+          expressions:
+            tag:             # Extract container tag
+          source: attrs
+      # Extract container name from tag
+      - regex:
+          expression: (?P<container_name>(?:[^/]+))
+          source: tag
+      # Parse timestamp
+      - timestamp:
+          format: RFC3339Nano
+          source: time
+      # Add labels
+      - labels:
+          stream:
+          container_name:
+      # Output processed log
+      - output:
+          source: output
+
+  # System log collection
+  - job_name: syslog
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: syslog
+          __path__: /var/log/syslog  # System log file
+
+  # Authentication log collection
+  - job_name: auth
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: auth
+          __path__: /var/log/auth.log  # Authentication log file

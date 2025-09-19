@@ -1,0 +1,19 @@
+# Blackbox Exporter configuration for HTTP endpoint monitoring
+# This file defines how Blackbox Exporter probes HTTP endpoints
+
+modules:
+  # HTTP 2xx module - checks for successful HTTP responses
+  http_2xx:
+    prober: http                    # Use HTTP prober
+    timeout: 5s                    # Probe timeout
+    http:
+      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]  # Supported HTTP versions
+      valid_status_codes: [200, 201, 202, 203, 204, 205, 206, 207, 208, 226]  # Valid status codes
+      method: GET                  # HTTP method to use
+      no_follow_redirects: false   # Follow redirects
+      fail_if_ssl: false          # Don't fail if SSL is not available
+      fail_if_not_ssl: false      # Don't fail if SSL is not required
+      tls_config:
+        insecure_skip_verify: false  # Verify SSL certificates
+      preferred_ip_protocol: "ip4"   # Prefer IPv4
+      ip_protocol_fallback: true     # Fallback to IPv6 if IPv4 fails
